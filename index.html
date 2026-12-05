@@ -322,6 +322,17 @@
   }
   .upload:hover{border-color:#8fb4d6;color:#4a6b87}
   .upload.small{height:44px;margin-top:10px;font-size:11px}
+  .rng{
+    -webkit-appearance:none;appearance:none;width:100%;height:3px;padding:0;border:none;
+    background:linear-gradient(90deg,#a8c6df,#dfe8f0);border-radius:3px;outline:none;
+  }
+  .rng::-webkit-slider-thumb{
+    -webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#22303c;
+    border:2px solid #fff;box-shadow:0 2px 6px rgba(20,40,60,.3);cursor:pointer;
+  }
+  .rng::-moz-range-thumb{
+    width:14px;height:14px;border-radius:50%;background:#22303c;border:2px solid #fff;cursor:pointer;
+  }
   .rowline{display:flex;align-items:center;gap:10px;margin-top:12px}
   .rowline label{font-size:12px;color:#5c6b79;letter-spacing:.06em}
   .swatches{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:12px}
@@ -456,6 +467,9 @@
     <div class="grp">
       <h3>图片与中段</h3>
       <label class="fld"><span>图上手写英文</span><input data-k="script"></label>
+      <label class="fld"><span>手写字号 · <b id="fsVal" style="color:#2b3b4a">78</b> px</span>
+        <input type="range" id="scriptSize" min="30" max="110" step="1" value="78" class="rng">
+      </label>
       <label class="fld"><span>中段字母行（英文）</span><input data-k="midEn"></label>
       <div class="rowline" style="margin-top:0">
         <label class="fld" style="flex:1;margin:0"><span>左侧字</span><input data-k="sideL"></label>
@@ -525,7 +539,8 @@
 
   const PRESETS = ["#dbe7f2","#dfe7dd","#eee2e6","#f0e6d6","#e2e2ea","#d9e6e6","#eae3ef","#e8e8e6"];
 
-  let state = JSON.parse(JSON.stringify(DEFAULTS));
+  const DEFAULTS_EXTRA = { scriptSize: 78 };
+  let state = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), DEFAULTS_EXTRA);
   let mainSrc = HERO, bandSrc = null;
   const poster = document.getElementById('poster');
 
@@ -610,7 +625,7 @@
   function fitScript(){
     const box = document.querySelector('.script');
     if(!box) return;
-    let fs = 78;
+    let fs = state.scriptSize || 78;
     box.style.fontSize = fs+'px';
     const max = box.clientWidth - 76;
     const inner = box.querySelector('[data-k="script"]');
@@ -619,6 +634,10 @@
     while(inner.getBoundingClientRect().width > max && fs > 24 && guard++ < 60){
       fs -= 2;
       box.style.fontSize = fs+'px';
+    }
+    const lab = document.getElementById('fsVal');
+    if(lab){
+      lab.textContent = (fs === Math.round(state.scriptSize)) ? String(fs) : fs+'（已按图片宽度适配）';
     }
   }
 
@@ -723,12 +742,21 @@
         else toast('这张图取不到颜色，请手动选');
       });
     });
+    const sizeInput = document.getElementById('scriptSize');
+    sizeInput.addEventListener('input',()=>{
+      state.scriptSize = Number(sizeInput.value);
+      document.getElementById('fsVal').textContent = state.scriptSize;
+      fitScript();
+      fitHeight();
+    });
     document.getElementById('addBene').addEventListener('click',()=>{
       state.benefits.push({amt:'新增档位', desc:'填写你的福利说明'});
       renderBenefits(); renderBeneEditor();
     });
     document.getElementById('reset').addEventListener('click',()=>{
-      state = JSON.parse(JSON.stringify(DEFAULTS));
+      state = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), DEFAULTS_EXTRA);
+      document.getElementById('scriptSize').value = state.scriptSize;
+      document.getElementById('fsVal').textContent = state.scriptSize;
       bandSrc = null; mainSrc = HERO;
       document.getElementById('mainImg').src = HERO;
       applyBand(); applyBg(state.bg);
@@ -768,6 +796,12 @@
     stage.style.height = Math.ceil(h + 90) + 'px';
     fitScript();
     stage.style.alignItems = 'flex-start';
+  }
+
+  function fitHeight(){
+    const stage = document.getElementById('stage');
+    const s = parseFloat((poster.style.transform.match(/scale\(([^)]+)\)/)||[0,1])[1]) || 1;
+    stage.style.height = Math.ceil(poster.offsetHeight * s + 90) + 'px';
   }
 
   /* ---------- 提示 ---------- */
@@ -828,6 +862,8 @@
   buildSwatches();
   bindPanel();
   bindDrop();
+  document.getElementById('scriptSize').value = state.scriptSize;
+  document.getElementById('fsVal').textContent = state.scriptSize;
   renderText();
   renderBenefits();
   syncEditors();
