@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>直属福利生成器</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@300;400;500;600;700&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&display=swap">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    overflow-x:hidden;
+    background:#e7eaee;
+    font-family:"Noto Serif SC","Source Han Serif SC","Songti SC",serif;
+    color:#2b2f36;
+    display:flex;
+    justify-content:center;
+    min-height:100vh;
+  }
+  /* ============ 舞台与画布 ============ */
+  #stage{
+    width:100%;
+    overflow:hidden;
+    display:flex;
+    justify-content:center;
+    align-items:flex-start;
+    padding:24px 0 80px;
+  }
+  #poster{
+    width:900px;
+    flex:0 0 900px;
+    position:relative;
+    overflow:hidden;
+    transform-origin:top center;
+    --bg:#dbe7f2;
+    --bg-rgb:219,231,242;
+    --ink:#27405c;
+    --soft:rgba(39,64,92,.78);
+    --softStrong:rgba(39,64,92,.72);
+    --faint:rgba(39,64,92,.5);
+    --glyph:rgba(39,64,92,.72);
+    --line:rgba(39,64,92,.16);
+    background:var(--bg);
+    background-image:
+      radial-gradient(120% 46% at 50% -6%, rgba(255,255,255,.85), rgba(255,255,255,0) 62%),
+      radial-gradient(70% 30% at 8% 72%, rgba(255,255,255,.45), rgba(255,255,255,0) 72%),
+      radial-gradient(80% 34% at 96% 30%, rgba(255,255,255,.5), rgba(255,255,255,0) 70%);
+    padding-bottom:0;
+    box-shadow:0 18px 60px rgba(30,45,60,.16);
+  }
+  /* ============ 顶部 ============ */
+  .topbar{
+    display:flex;align-items:flex-start;justify-content:space-between;
+    padding:34px 46px 0;
+    letter-spacing:.32em;
+    font-size:13px;
+    color:var(--soft);
+  }
+  .topbar .side{white-space:nowrap}
+  .topbar .mid{
+    white-space:pre-line;
+    flex:1;
+    text-align:center;
+    font-family:"Cormorant Garamond",serif;
+    font-size:8px;
+    line-height:2.1;
+    letter-spacing:.22em;
+    text-transform:uppercase;
+    color:var(--faint);
+    max-width:330px;
+    margin:0 auto;
+    padding-top:1px;
+  }
+  /* ============ 标题 ============ */
+  .title-block{text-align:center;margin-top:44px;padding:0 40px}
+  .title-line{
+    margin:0;
+    font-size:66px;
+    font-weight:400;
+    letter-spacing:.10em;
+    line-height:1.24;
+    color:var(--ink);
+    text-indent:.10em;
+  }
+  .title-line.second{font-size:70px;font-weight:500;margin-top:2px}
+  .title-en{
+    margin-top:16px;
+    font-family:"Cormorant Garamond",serif;
+    font-size:14px;
+    letter-spacing:.42em;
+    text-transform:uppercase;
+    color:var(--faint);
+    text-indent:.42em;
+  }
+  /* ============ 主图 ============ */
+  .photo-wrap{
+    position:relative;
+    width:466px;
+    height:628px;
+    margin:30px auto 0;
+    overflow:hidden;
+    background:rgba(255,255,255,.35);
+    box-shadow:0 16px 38px rgba(30,45,60,.22), inset 0 0 0 1px rgba(255,255,255,.45);
+  }
+  .photo-wrap img{width:100%;height:100%;object-fit:cover;display:block}
+  .photo-wrap::after{
+    content:"";position:absolute;left:0;right:0;bottom:0;height:42%;
+    background:linear-gradient(0deg, rgba(26,42,58,.26), rgba(26,42,58,.07) 45%, rgba(26,42,58,0));
+    pointer-events:none;
+  }
+  .photo-wrap .script{z-index:2}
+  .photo-wrap.drag{outline:2px dashed rgba(255,255,255,.9);outline-offset:-10px}
+  .script{
+    position:absolute;left:0;right:0;bottom:26px;
+    text-align:center;
+    font-family:"Cormorant Garamond",serif;
+    font-style:italic;
+    font-weight:300;
+    font-size:54px;
+    letter-spacing:.03em;
+    color:#fff;
+    text-shadow:0 2px 16px rgba(40,60,80,.45);
+    pointer-events:none;
+    white-space:nowrap;
+  }
+  .script .thin{opacity:.85;font-size:34px;vertical-align:middle}
+  /* ============ 中部字母行 ============ */
+  .label-row{
+    margin-top:56px;
+    display:flex;align-items:center;justify-content:center;
+    gap:26px;
+    padding:0 60px;
+  }
+  .label-row .glyph{
+    font-size:42px;font-weight:400;color:var(--glyph);
+    line-height:1;
+  }
+  .label-row .word{
+    font-family:"Cormorant Garamond",serif;
+    font-size:30px;
+    letter-spacing:.36em;
+    text-indent:.36em;
+    color:var(--ink);
+    text-transform:uppercase;
+    white-space:nowrap;
+  }
+  .mini-en{
+    white-space:pre-line;
+    max-width:560px;
+    margin:16px auto 0;
+    padding:0 40px;
+    text-align:center;
+    font-family:"Cormorant Garamond",serif;
+    font-size:12px;
+    line-height:2.1;
+    letter-spacing:.1em;
+    color:var(--faint);
+  }
+  /* ============ 小节 ============ */
+  .section{
+    width:640px;
+    margin:44px auto 0;
+    padding:0 10px;
+  }
+  .sec-head{
+    display:flex;align-items:center;justify-content:center;
+    gap:16px;
+    font-size:15px;
+    letter-spacing:.28em;
+    text-indent:.28em;
+    color:var(--softStrong);
+  }
+  .sec-head .rule{width:46px;height:1px;background:var(--line);display:block}
+  .intro-text{
+    margin:20px 0 0;
+    font-size:16px;
+    line-height:2.15;
+    letter-spacing:.055em;
+    color:var(--ink);
+    text-align:center;
+    opacity:.92;
+    white-space:pre-wrap;
+  }
+  /* 福利列表 */
+  .bene-list{margin-top:18px}
+  .bene-item{
+    display:flex;
+    align-items:baseline;
+    gap:22px;
+    padding:17px 4px;
+    border-bottom:1px solid var(--line);
+  }
+  .bene-item:first-child{border-top:1px solid var(--line)}
+  .bene-amt{
+    flex:0 0 168px;
+    text-align:right;
+    font-size:19px;
+    letter-spacing:.06em;
+    color:var(--ink);
+  }
+  .bene-desc{
+    flex:1;
+    text-align:left;
+    font-size:15px;
+    line-height:1.85;
+    letter-spacing:.04em;
+    color:var(--soft);
+  }
+  /* ============ 底部渐变图 ============ */
+  .band{
+    position:relative;
+    margin-top:56px;
+    height:376px;
+    background-repeat:no-repeat;
+    background-size:100% 200%;
+    background-position:center bottom;
+    background-color:#c9dcee;
+  }
+  .band::before{
+    content:"";
+    position:absolute;inset:0;
+    background:linear-gradient(180deg,
+      rgba(var(--bg-rgb),1) 0%,
+      rgba(var(--bg-rgb),.96) 9%,
+      rgba(var(--bg-rgb),.66) 22%,
+      rgba(var(--bg-rgb),.3) 38%,
+      rgba(var(--bg-rgb),.08) 52%,
+      rgba(var(--bg-rgb),0) 66%);
+  }
+  .band::after{
+    content:"";
+    position:absolute;inset:0;
+    background:linear-gradient(0deg, rgba(20,35,50,.22), rgba(20,35,50,0) 45%);
+  }
+  .band-inner{
+    position:absolute;left:0;right:0;bottom:46px;
+    text-align:center;
+    z-index:2;
+    padding:0 60px;
+  }
+  .band-slogan{
+    font-size:19px;
+    letter-spacing:.2em;
+    text-indent:.2em;
+    color:#fff;
+    line-height:1.9;
+    text-shadow:0 2px 14px rgba(20,35,50,.35);
+    white-space:pre-wrap;
+  }
+  .band-sub{
+    margin-top:14px;
+    font-size:12px;
+    letter-spacing:.34em;
+    text-indent:.34em;
+    color:rgba(255,255,255,.82);
+    text-shadow:0 1px 10px rgba(20,35,50,.3);
+  }
+  /* ============ 编辑器 ============ */
+  #toggle{
+    position:fixed;right:22px;bottom:22px;z-index:60;
+    border:none;border-radius:999px;
+    padding:14px 24px;
+    background:rgba(30,42,54,.9);
+    color:#fff;
+    font-family:inherit;
+    font-size:14px;
+    letter-spacing:.18em;
+    cursor:pointer;
+    box-shadow:0 10px 26px rgba(20,30,40,.28);
+    backdrop-filter:blur(8px);
+  }
+  #panel{
+    position:fixed;top:0;right:0;bottom:0;z-index:70;
+    width:372px;
+    background:rgba(252,253,255,.92);
+    backdrop-filter:blur(18px) saturate(1.4);
+    box-shadow:-14px 0 40px rgba(25,40,55,.14);
+    display:flex;flex-direction:column;
+    transform:translateX(100%);
+    transition:transform .32s cubic-bezier(.4,.1,.2,1);
+    font-family:"Noto Serif SC",serif;
+  }
+  #panel.open{transform:translateX(0)}
+  #panel .phead{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:20px 20px 14px;
+    border-bottom:1px solid rgba(30,50,70,.1);
+  }
+  #panel .phead h2{margin:0;font-size:15px;letter-spacing:.14em;font-weight:600;color:#22303c}
+  #panel .phead button{
+    border:none;background:transparent;font-size:22px;line-height:1;color:#7a8896;cursor:pointer;padding:4px 6px;
+  }
+  .pbody{overflow-y:auto;padding:6px 20px 40px;flex:1;-webkit-overflow-scrolling:touch}
+  .grp{padding:16px 0;border-bottom:1px solid rgba(30,50,70,.08)}
+  .grp:last-child{border-bottom:none}
+  .grp h3{
+    margin:0 0 12px;
+    font-size:12px;letter-spacing:.22em;color:#8b98a6;font-weight:500;
+  }
+  .fld{display:block;margin-bottom:10px}
+  .fld span{display:block;font-size:11px;letter-spacing:.1em;color:#8b98a6;margin-bottom:5px}
+  .fld input,.fld textarea{
+    width:100%;
+    border:1px solid rgba(30,50,70,.14);
+    border-radius:8px;
+    background:rgba(255,255,255,.85);
+    padding:9px 11px;
+    font-family:"Noto Serif SC",serif;
+    font-size:13px;
+    color:#26333f;
+    line-height:1.6;
+    outline:none;
+    transition:border-color .2s, box-shadow .2s;
+  }
+  .fld input:focus,.fld textarea:focus{border-color:#8fb4d6;box-shadow:0 0 0 3px rgba(143,180,214,.2)}
+  .fld textarea{resize:vertical;min-height:74px}
+  .upload{
+    display:flex;align-items:center;justify-content:center;
+    height:56px;border:1px dashed rgba(30,50,70,.24);border-radius:10px;
+    font-size:12px;letter-spacing:.1em;color:#6d7d8c;cursor:pointer;background:rgba(255,255,255,.6);
+    text-align:center;padding:0 10px;
+  }
+  .upload:hover{border-color:#8fb4d6;color:#4a6b87}
+  .upload.small{height:44px;margin-top:10px;font-size:11px}
+  .rowline{display:flex;align-items:center;gap:10px;margin-top:12px}
+  .rowline label{font-size:12px;color:#5c6b79;letter-spacing:.06em}
+  .swatches{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:12px}
+  .sw{width:30px;height:30px;border-radius:50%;border:1px solid rgba(30,50,70,.12);cursor:pointer;position:relative}
+  .sw.on::after{content:"";position:absolute;inset:-4px;border:1px solid #7fa6c9;border-radius:50%}
+  input[type=color]{
+    width:38px;height:30px;border:1px solid rgba(30,50,70,.16);border-radius:7px;background:#fff;padding:2px;cursor:pointer;
+  }
+  .mini-btn{
+    border:1px solid rgba(30,50,70,.16);background:#fff;border-radius:7px;
+    font-family:inherit;font-size:11px;letter-spacing:.06em;color:#4a5b6b;padding:6px 10px;cursor:pointer;
+  }
+  .mini-btn:hover{background:#f1f6fa;border-color:#a6c8e2}
+  .bene-row{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+  .bene-row input{flex:1;min-width:0;border:1px solid rgba(30,50,70,.14);border-radius:8px;padding:8px 10px;font-family:inherit;font-size:12px;color:#26333f;background:#fff;outline:none}
+  .bene-row input:first-child{flex:0 0 96px}
+  .del{
+    flex:0 0 26px;height:26px;border:none;border-radius:6px;background:rgba(200,90,80,.08);
+    color:#b4574c;cursor:pointer;font-size:14px;line-height:1;
+  }
+  .actions{padding-top:20px}
+  .primary{
+    width:100%;border:none;border-radius:10px;padding:13px;cursor:pointer;
+    background:#22303c;color:#fff;font-family:inherit;font-size:13px;letter-spacing:.2em;
+    box-shadow:0 8px 20px rgba(25,40,55,.22);
+  }
+  .primary:disabled{opacity:.55;cursor:default}
+  .ghost{
+    width:100%;margin-top:9px;border:1px solid rgba(30,50,70,.16);background:transparent;border-radius:10px;
+    padding:10px;cursor:pointer;font-family:inherit;font-size:12px;letter-spacing:.14em;color:#5c6b79;
+  }
+  .toast{
+    position:fixed;left:50%;bottom:34px;transform:translate(-50%,20px);
+    background:rgba(30,42,54,.92);color:#fff;padding:10px 18px;border-radius:999px;
+    font-size:12px;letter-spacing:.1em;opacity:0;pointer-events:none;transition:.28s;z-index:90;
+  }
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  body.panel-open #stage{padding-right:392px}
+  @media (max-width:820px){
+    body.panel-open #stage{padding-right:0}
+    #panel{width:100%;top:auto;height:76vh;border-radius:18px 18px 0 0;transform:translateY(100%)}
+    #panel.open{transform:translateY(0)}
+    #toggle{right:16px;bottom:16px;padding:12px 20px}
+    #stage{padding:10px 0 60px}
+  }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div id="poster">
+    <div class="topbar">
+      <span class="side" data-k="topLeft"></span>
+      <div class="mid" data-k="topEn"></div>
+      <span class="side" data-k="topRight"></span>
+    </div>
+
+    <div class="title-block">
+      <h1 class="title-line" data-k="title1"></h1>
+      <h1 class="title-line second" data-k="title2"></h1>
+      <div class="title-en" data-k="titleEn"></div>
+    </div>
+
+    <div class="photo-wrap" id="photoWrap">
+      <img id="mainImg" alt="主图" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/NVgebxpfroA73Lx6roMcCbuQnJe">
+      <div class="script"><span class="thin">✦</span> <span data-k="script"></span> <span class="thin">✦</span></div>
+    </div>
+
+    <div class="label-row">
+      <span class="glyph" data-k="sideL"></span>
+      <span class="word" data-k="midEn"></span>
+      <span class="glyph" data-k="sideR"></span>
+    </div>
+
+    <p class="mini-en" data-k="miniEn"></p>
+
+    <section class="section">
+      <div class="sec-head"><span class="rule"></span><span data-k="introTitle"></span><span class="rule"></span></div>
+      <p class="intro-text" data-k="intro"></p>
+    </section>
+
+    <section class="section">
+      <div class="sec-head"><span class="rule"></span><span data-k="beneTitle"></span><span class="rule"></span></div>
+      <div class="bene-list" id="beneList"></div>
+    </section>
+
+    <div class="band" id="band">
+      <div class="band-inner">
+        <div class="band-slogan" data-k="bandSlogan"></div>
+        <div class="band-sub" data-k="bandSub"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<button id="toggle">编辑 / 换图</button>
+
+<aside id="panel">
+  <div class="phead">
+    <h2>直属福利生成器</h2>
+    <button id="closePanel">×</button>
+  </div>
+  <div class="pbody">
+
+    <div class="grp">
+      <h3>图片</h3>
+      <label class="upload" id="dropMain">点击 / 拖入 上传主图<input type="file" id="fileMain" accept="image/*" hidden></label>
+      <label class="upload small">上传独立底部图（默认取主图下半部分）<input type="file" id="fileBand" accept="image/*" hidden></label>
+      <button class="mini-btn" id="resetBand" style="margin-top:10px">清除底部图 · 回到主图下半部分</button>
+    </div>
+
+    <div class="grp">
+      <h3>背景色</h3>
+      <div class="swatches" id="swatches"></div>
+      <div class="rowline">
+        <input type="color" id="bgColor">
+        <label>自定义底色</label>
+        <button class="mini-btn" id="autoPick" style="margin-left:auto">取自主图</button>
+      </div>
+    </div>
+
+    <div class="grp">
+      <h3>标题区</h3>
+      <label class="fld"><span>顶部左侧小字</span><input data-k="topLeft"></label>
+      <label class="fld"><span>顶部右侧小字</span><input data-k="topRight"></label>
+      <label class="fld"><span>顶部英文小字（两行用换行）</span><textarea data-k="topEn" style="min-height:56px"></textarea></label>
+      <label class="fld"><span>主标题第一行</span><input data-k="title1"></label>
+      <label class="fld"><span>主标题第二行</span><input data-k="title2"></label>
+      <label class="fld"><span>标题英文</span><input data-k="titleEn"></label>
+    </div>
+
+    <div class="grp">
+      <h3>图片与中段</h3>
+      <label class="fld"><span>图上手写英文</span><input data-k="script"></label>
+      <label class="fld"><span>中段字母行（英文）</span><input data-k="midEn"></label>
+      <div class="rowline" style="margin-top:0">
+        <label class="fld" style="flex:1;margin:0"><span>左侧字</span><input data-k="sideL"></label>
+        <label class="fld" style="flex:1;margin:0"><span>右侧字</span><input data-k="sideR"></label>
+      </div>
+      <label class="fld" style="margin-top:10px"><span>英文小段</span><textarea data-k="miniEn" style="min-height:60px"></textarea></label>
+    </div>
+
+    <div class="grp">
+      <h3>自我介绍</h3>
+      <label class="fld"><span>小标题</span><input data-k="introTitle"></label>
+      <label class="fld"><span>正文</span><textarea data-k="intro" style="min-height:110px"></textarea></label>
+    </div>
+
+    <div class="grp">
+      <h3>预存与累消福利</h3>
+      <label class="fld"><span>小标题</span><input data-k="beneTitle"></label>
+      <div id="beneEditor"></div>
+      <button class="mini-btn" id="addBene">＋ 添加一行</button>
+    </div>
+
+    <div class="grp">
+      <h3>底部</h3>
+      <label class="fld"><span>底部标语</span><textarea data-k="bandSlogan" style="min-height:60px"></textarea></label>
+      <label class="fld"><span>底部小字</span><input data-k="bandSub"></label>
+    </div>
+
+    <div class="actions">
+      <button class="primary" id="export">下载图片（PNG）</button>
+      <button class="ghost" id="reset">恢复默认内容</button>
+    </div>
+  </div>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://fastly.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script>
+(function(){
+  const HERO = "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/NVgebxpfroA73Lx6roMcCbuQnJe";
+
+  const DEFAULTS = {
+    bg: "#dbe7f2",
+    topLeft: "直属福利",
+    topRight: "冬日之礼",
+    topEn: "THE MEMBER BENEFIT OF THE SEASON\nA GIFT RESERVED FOR YOU",
+    title1: "一场专属",
+    title2: "您的冬日心意",
+    titleEn: "Your Exclusive Benefit",
+    script: "Winter Benefit",
+    midEn: "MEMBER WELFARE",
+    sideL: "福",
+    sideR: "利",
+    miniEn: "In the winter of this year, it is a gift reserved for you.\nStay a little longer, and let every visit feel like coming home.",
+    introTitle: "壹 · 关于我",
+    intro: "你好，我是你的直属顾问。\n不推销，也不催单，只把话说清楚、把事办妥当。\n你喜欢的、习惯的、想留住的那点松弛感，我都替你记着——\n下面的福利，只给愿意长期同行的你。",
+    beneTitle: "贰 · 预存与累消福利",
+    benefits: [
+      { amt: "预存 ¥1,000", desc: "赠 200 元储值金 · 全场通用，可与会员日折扣叠加" },
+      { amt: "预存 ¥3,000", desc: "赠 800 元储值金 ＋ 生日当月专属礼遇一次" },
+      { amt: "累消 ¥5,000", desc: "解锁年度限定礼盒 · 新品优先体验与预约权" },
+      { amt: "累消 ¥10,000", desc: "专属活动席位 · 每季一次的私享下午茶邀约" }
+    ],
+    bandSlogan: "愿每一次到来，都像回到自己的冬天。",
+    bandSub: "直 属 福 利 · 长 期 有 效"
+  };
+
+  const PRESETS = ["#dbe7f2","#dfe7dd","#eee2e6","#f0e6d6","#e2e2ea","#d9e6e6","#eae3ef","#e8e8e6"];
+
+  let state = JSON.parse(JSON.stringify(DEFAULTS));
+  let mainSrc = HERO, bandSrc = null;
+  const poster = document.getElementById('poster');
+
+  /* ---------- 工具：颜色 ---------- */
+  function hexToRgb(hex){
+    hex = hex.replace('#','');
+    if(hex.length===3) hex = hex.split('').map(c=>c+c).join('');
+    return [parseInt(hex.slice(0,2),16), parseInt(hex.slice(2,4),16), parseInt(hex.slice(4,6),16)];
+  }
+  function rgbToHsl(r,g,b){
+    r/=255;g/=255;b/=255;
+    const max=Math.max(r,g,b), min=Math.min(r,g,b);
+    let h=0,s=0,l=(max+min)/2;
+    if(max!==min){
+      const d=max-min;
+      s = l>0.5 ? d/(2-max-min) : d/(max+min);
+      if(max===r) h=(g-b)/d+(g<b?6:0);
+      else if(max===g) h=(b-r)/d+2;
+      else h=(r-g)/d+4;
+      h/=6;
+    }
+    return [h*360, s*100, l*100];
+  }
+  function hslToHex(h,s,l){
+    h=((h%360)+360)%360; s=Math.max(0,Math.min(100,s))/100; l=Math.max(0,Math.min(100,l))/100;
+    const k=n=>(n+h/30)%12;
+    const a=s*Math.min(l,1-l);
+    const f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));
+    const to=v=>Math.round(v*255).toString(16).padStart(2,'0');
+    return '#'+to(f(0))+to(f(8))+to(f(4));
+  }
+  function applyBg(hex){
+    const [r,g,b] = hexToRgb(hex);
+    const [h,s,l] = rgbToHsl(r,g,b);
+    const dark = l < 52;
+    const inkL = dark ? 94 : Math.max(18, Math.min(34, l-58));
+    const ink = hslToHex(h, dark?12:26, inkL);
+    const ir = hexToRgb(ink).join(',');
+    poster.style.setProperty('--bg', hex);
+    poster.style.setProperty('--bg-rgb', r+','+g+','+b);
+    poster.style.setProperty('--ink', ink);
+    poster.style.setProperty('--soft', dark?'rgba(255,255,255,.8)':'rgba('+ir+',.78)');
+    poster.style.setProperty('--softStrong', dark?'rgba(255,255,255,.75)':'rgba('+ir+',.72)');
+    poster.style.setProperty('--faint', dark?'rgba(255,255,255,.5)':'rgba('+ir+',.5)');
+    poster.style.setProperty('--glyph', dark?'rgba(255,255,255,.75)':'rgba('+ir+',.72)');
+    poster.style.setProperty('--line', dark?'rgba(255,255,255,.22)':'rgba('+ir+',.16)');
+    document.getElementById('bgColor').value = hex;
+    document.querySelectorAll('.sw').forEach(el=>el.classList.toggle('on', el.dataset.c.toLowerCase()===hex.toLowerCase()));
+  }
+
+  /* ---------- 工具：从主图取色 ---------- */
+  function pickColorFromImage(src, cb){
+    const im = new Image();
+    im.onload = function(){
+      const c = document.createElement('canvas');
+      const w = 48, h = Math.max(1, Math.round(48*im.height/im.width));
+      c.width=w;c.height=h;
+      const ctx=c.getContext('2d');
+      ctx.drawImage(im,0,0,w,h);
+      let data;
+      try{ data = ctx.getImageData(0,0,w,h).data; }catch(e){ return cb && cb(null); }
+      let r=0,g=0,b=0,n=0;
+      for(let i=0;i<data.length;i+=4){
+        const rr=data[i],gg=data[i+1],bb=data[i+2];
+        const mx=Math.max(rr,gg,bb), mn=Math.min(rr,gg,bb);
+        if(mx<25 || mn>248) continue;
+        r+=rr;g+=gg;b+=bb;n++;
+      }
+      if(!n) return cb && cb(null);
+      r/=n;g/=n;b/=n;
+      const [hh,ss,ll] = rgbToHsl(r,g,b);
+      // 归一成柔和底色：保留色相，压低饱和，抬高亮度
+      const s2 = Math.max(16, Math.min(40, ss*1.25 + 8));
+      const l2 = ll > 60 ? 90 : 88;
+      cb(hslToHex(hh, s2, l2));
+    };
+    im.onerror = ()=>cb && cb(null);
+    im.src = src;
+  }
+
+  /* ---------- 渲染文字 ---------- */
+  function renderText(){
+    document.querySelectorAll('#poster [data-k]').forEach(el=>{
+      const v = state[el.dataset.k];
+      el.textContent = (v===undefined||v===null) ? '' : v;
+    });
+  }
+  function renderBenefits(){
+    const wrap = document.getElementById('beneList');
+    wrap.innerHTML = '';
+    state.benefits.forEach(b=>{
+      const row = document.createElement('div');
+      row.className = 'bene-item';
+      const a = document.createElement('span'); a.className='bene-amt'; a.textContent = b.amt;
+      const d = document.createElement('span'); d.className='bene-desc'; d.textContent = b.desc;
+      row.appendChild(a); row.appendChild(d);
+      wrap.appendChild(row);
+    });
+  }
+
+  /* ---------- 图片与底部 ---------- */
+  function setMain(src){
+    mainSrc = src;
+    document.getElementById('mainImg').src = src;
+    applyBand();
+    if(state.bgFollow !== false){
+      pickColorFromImage(src, hex=>{ if(hex){ applyBg(hex); } });
+    }
+  }
+  function setBand(src){
+    bandSrc = src;
+    applyBand();
+  }
+  function applyBand(){
+    const band = document.getElementById('band');
+    const src = bandSrc || mainSrc;
+    band.style.backgroundImage = 'url("'+src+'")';
+    band.style.backgroundSize = '100% 200%';
+    band.style.backgroundPosition = 'center bottom';
+  }
+
+  /* ---------- 编辑器 ---------- */
+  function syncEditors(){
+    document.querySelectorAll('#panel [data-k]').forEach(el=>{
+      if(document.activeElement === el) return;
+      el.value = state[el.dataset.k] ?? '';
+    });
+    renderBeneEditor();
+  }
+  function renderBeneEditor(){
+    const box = document.getElementById('beneEditor');
+    box.innerHTML = '';
+    state.benefits.forEach((b,i)=>{
+      const row = document.createElement('div'); row.className='bene-row';
+      const a = document.createElement('input'); a.value=b.amt; a.placeholder='金额/档位';
+      const d = document.createElement('input'); d.value=b.desc; d.placeholder='福利说明';
+      const del = document.createElement('button'); del.className='del'; del.textContent='×';
+      a.addEventListener('input',()=>{ b.amt=a.value; renderBenefits(); });
+      d.addEventListener('input',()=>{ b.desc=d.value; renderBenefits(); });
+      del.addEventListener('click',()=>{
+        if(state.benefits.length<=1) return toast('至少保留一行');
+        state.benefits.splice(i,1); renderBenefits(); renderBeneEditor();
+      });
+      row.appendChild(a);row.appendChild(d);row.appendChild(del);
+      box.appendChild(row);
+    });
+  }
+
+  /* ---------- 面板绑定 ---------- */
+  function bindPanel(){
+    document.querySelectorAll('#panel [data-k]').forEach(el=>{
+      el.addEventListener('input',()=>{
+        state[el.dataset.k] = el.value;
+        renderText();
+      });
+    });
+    document.getElementById('fileMain').addEventListener('change', e=>{
+      const f = e.target.files[0]; if(!f) return;
+      const r = new FileReader();
+      r.onload = ev=>{ setMain(ev.target.result); toast('主图已更新'); };
+      r.readAsDataURL(f);
+    });
+    document.getElementById('fileBand').addEventListener('change', e=>{
+      const f = e.target.files[0]; if(!f) return;
+      const r = new FileReader();
+      r.onload = ev=>{ setBand(ev.target.result); toast('底部图已更新'); };
+      r.readAsDataURL(f);
+    });
+    document.getElementById('resetBand').addEventListener('click',()=>{
+      bandSrc = null; applyBand(); toast('已回到主图下半部分');
+    });
+    document.getElementById('bgColor').addEventListener('input', e=>{
+      state.bgFollow = false;
+      applyBg(e.target.value);
+    });
+    document.getElementById('autoPick').addEventListener('click',()=>{
+      pickColorFromImage(mainSrc, hex=>{
+        if(hex){ applyBg(hex); toast('已按主图取色'); }
+        else toast('这张图取不到颜色，请手动选');
+      });
+    });
+    document.getElementById('addBene').addEventListener('click',()=>{
+      state.benefits.push({amt:'新增档位', desc:'填写你的福利说明'});
+      renderBenefits(); renderBeneEditor();
+    });
+    document.getElementById('reset').addEventListener('click',()=>{
+      state = JSON.parse(JSON.stringify(DEFAULTS));
+      bandSrc = null; mainSrc = HERO;
+      document.getElementById('mainImg').src = HERO;
+      applyBand(); applyBg(state.bg);
+      renderText(); syncEditors(); toast('已恢复默认');
+    });
+    const togglePanel = (on)=>{
+      const panel = document.getElementById('panel');
+      const open = (on===undefined) ? !panel.classList.contains('open') : on;
+      panel.classList.toggle('open', open);
+      document.body.classList.toggle('panel-open', open);
+      setTimeout(fit, 340);
+    };
+    document.getElementById('toggle').addEventListener('click',()=>togglePanel());
+    document.getElementById('closePanel').addEventListener('click',()=>togglePanel(false));
+  }
+
+  /* ---------- 色板 ---------- */
+  function buildSwatches(){
+    const box = document.getElementById('swatches');
+    PRESETS.forEach(c=>{
+      const b = document.createElement('button');
+      b.className='sw'; b.style.background=c; b.dataset.c=c;
+      b.addEventListener('click',()=>{ state.bgFollow=false; applyBg(c); });
+      box.appendChild(b);
+    });
+  }
+
+  /* ---------- 缩放适配 ---------- */
+  function fit(){
+    const stage = document.getElementById('stage');
+    const cs = getComputedStyle(stage);
+    const inner = stage.clientWidth - parseFloat(cs.paddingLeft||0) - parseFloat(cs.paddingRight||0);
+    const avail = Math.min(inner - 24, 900);
+    const s = Math.max(0.3, Math.min(1, avail/900));
+    poster.style.transform = 'scale('+s+')';
+    const h = poster.offsetHeight * s;
+    stage.style.height = Math.ceil(h + 90) + 'px';
+    stage.style.alignItems = 'flex-start';
+  }
+
+  /* ---------- 提示 ---------- */
+  let toastTimer;
+  function toast(msg){
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>t.classList.remove('on'), 1800);
+  }
+
+  /* ---------- 导出 ---------- */
+  function exportPng(){
+    const btn = document.getElementById('export');
+    btn.disabled = true; btn.textContent = '正在生成…';
+    const prevTransform = poster.style.transform;
+    poster.style.transform = 'none';
+    document.getElementById('panel').classList.remove('open');
+    document.body.classList.remove('panel-open');
+    setTimeout(()=>{
+      html2canvas(poster, {scale:2, useCORS:true, backgroundColor:null, logging:false, windowWidth:900})
+        .then(canvas=>{
+          const a = document.createElement('a');
+          const d = new Date();
+          const pad = n => String(n).padStart(2,'0');
+          a.download = '直属福利_'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'.png';
+          a.href = canvas.toDataURL('image/png');
+          a.click();
+          toast('图片已开始下载');
+        })
+        .catch(()=>toast('生成失败，请重试'))
+        .finally(()=>{
+          poster.style.transform = prevTransform;
+          fit();
+          btn.disabled = false; btn.textContent = '下载图片（PNG）';
+        });
+    }, 120);
+  }
+
+  /* ---------- 拖拽上传 ---------- */
+  function bindDrop(){
+    const zone = document.getElementById('photoWrap');
+    ['dragenter','dragover'].forEach(ev=>zone.addEventListener(ev, e=>{e.preventDefault();zone.classList.add('drag');}));
+    ['dragleave','drop'].forEach(ev=>zone.addEventListener(ev, e=>{e.preventDefault();zone.classList.remove('drag');}));
+    zone.addEventListener('drop', e=>{
+      const f = e.dataTransfer.files && e.dataTransfer.files[0];
+      if(!f || !f.type.startsWith('image')) return;
+      const r = new FileReader();
+      r.onload = ev=>{ setMain(ev.target.result); toast('主图已更新'); };
+      r.readAsDataURL(f);
+    });
+  }
+
+  /* ---------- 初始化 ---------- */
+  document.getElementById('mainImg').addEventListener('load', ()=>{ fit(); }, {once:false});
+  window.addEventListener('resize', ()=>{ fit(); });
+
+  buildSwatches();
+  bindPanel();
+  bindDrop();
+  renderText();
+  renderBenefits();
+  syncEditors();
+  applyBg(state.bg);
+  document.getElementById('mainImg').src = mainSrc;
+  applyBand();
+  fit();
+  if(window.innerWidth > 1100){
+    document.getElementById('panel').classList.add('open');
+    document.body.classList.add('panel-open');
+  }
+  document.getElementById('export').addEventListener('click', exportPng);
+  if(document.fonts && document.fonts.ready){ document.fonts.ready.then(()=>fit()); }
+  setTimeout(fit, 600);
+})();
+</script>
+</body>
+</html>
